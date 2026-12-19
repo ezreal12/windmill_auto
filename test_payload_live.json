@@ -1,0 +1,11 @@
+{
+  "topic": "2026년 인공지능 에이전트 기술 동향",
+  "recipient_email": "recipient@example.com",
+  "sheets_id": "YOUR_SHEETS_ID",
+  "sheets_tab": "Reports",
+  "num_sub_queries": 3,
+  "max_results_per_query": 3,
+  "report_language": "Korean",
+  "llm_model": "google/gemini-2.5-flash",
+  "dry_run": true
+}

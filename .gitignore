@@ -1,0 +1,51 @@
+# 보안 민감 파일
+.env
+.env.*
+*.pem
+*.key
+*.crt
+
+# Google OAuth / 인증정보
+client_secret_*.json
+
+# API 응답 임시 파일
+login.json
+job_result.json
+job2.json
+job3.json
+job4.json
+job5.json
+job6.json
+job_live.json
+extract_detail.json
+extract_job.json
+flows_list.json
+scripts_list.json
+sheets_job.json
+step0_result.json
+step2_0.json
+step2_loop0.json
+step3.json
+step3_v2.json
+step3_v3.json
+step4.json
+test_payload.json
+test_payload_live_nobom.json
+tmp_agg.json
+tmp_extract.json
+tmp_report.json
+tmp_send.json
+tmp_sheets.json
+
+# 이미지/스크린샷 임시 파일
+image.png
+screenshots/
+
+# MCP 설정 (로컬 전용)
+.mcp.json
+
+# Claude Code 설정 (로컬 전용)
+.claude/
+
+# 한글 경로 임시 파일
+*job_result.json

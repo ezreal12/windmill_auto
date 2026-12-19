@@ -1,0 +1,67 @@
+use_default_settings: true
+
+server:
+  port: 8080
+  bind_address: "0.0.0.0"
+  secret_key: ""         # .env의 SEARXNG_SECRET_KEY로 주입됨
+  limiter: false         # 사설 인스턴스: 속도 제한 비활성화
+  image_proxy: false
+
+search:
+  safe_search: 0         # 필터 없음 (리서치용)
+  default_lang: "en"
+  formats:
+    - html
+    - json               # API 접근에 필수 — 없으면 API 사용 불가
+
+engines:
+  - name: duckduckgo
+    engine: duckduckgo
+    shortcut: ddg
+    timeout: 4.0
+    disabled: false
+
+  - name: bing
+    engine: bing
+    shortcut: bi
+    timeout: 4.0
+    disabled: false
+
+  - name: brave
+    engine: brave
+    shortcut: br
+    timeout: 4.0
+    disabled: false
+
+  - name: google
+    engine: google
+    shortcut: g
+    timeout: 5.0
+    disabled: false
+
+  - name: startpage
+    engine: startpage
+    shortcut: sp
+    timeout: 5.0
+    disabled: false
+
+  - name: wikipedia
+    engine: wikipedia
+    shortcut: wp
+    timeout: 3.0
+    disabled: false
+
+  - name: hackernews
+    engine: hn
+    shortcut: hn
+    timeout: 4.0
+    disabled: false
+
+  - name: arxiv
+    engine: arxiv
+    shortcut: ax
+    timeout: 5.0
+    disabled: false
+
+redis:
+  url: redis://searxng_redis:6379/0

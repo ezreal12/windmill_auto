@@ -1,0 +1,151 @@
+version: "3.8"
+
+services:
+
+  # ─── 데이터베이스 ──────────────────────────────────────────────
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-windmill}
+      POSTGRES_USER: ${POSTGRES_USER:-windmill}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - windmill_db:/var/lib/postgresql/data
+    networks: [windmill-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-windmill}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Windmill 서버 ─────────────────────────────────────────────
+  windmill_server:
+    image: ghcr.io/windmill-labs/windmill:main
+    pull_policy: always
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-windmill}:${POSTGRES_PASSWORD}@db/${POSTGRES_DB:-windmill}
+      - MODE=server
+      - BASE_URL=${WM_BASE_URL:-http://localhost:8000}
+      - RUST_LOG=info
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [windmill-net]
+    volumes:
+      - windmill_logs:/tmp/windmill/logs
+
+  # ─── Windmill 워커 (기본: HTTP, Python, 데이터 처리) ──────────
+  windmill_worker:
+    image: ghcr.io/windmill-labs/windmill:main
+    pull_policy: always
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-windmill}:${POSTGRES_PASSWORD}@db/${POSTGRES_DB:-windmill}
+      - MODE=worker
+      - WORKER_GROUP=default
+      - NUM_WORKERS=3
+      - TIMEOUT=99999
+      - BASE_INTERNAL_URL=http://windmill_server:8000
+    depends_on:
+      - windmill_server
+    networks: [windmill-net]
+    volumes:
+      - windmill_logs:/tmp/windmill/logs
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  # ─── Windmill reports 워커 (Playwright/Chromium 전용) ─────────
+  windmill_worker_reports:
+    image: ghcr.io/windmill-labs/windmill:main
+    pull_policy: always
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-windmill}:${POSTGRES_PASSWORD}@db/${POSTGRES_DB:-windmill}
+      - MODE=worker
+      - WORKER_GROUP=reports
+      - NUM_WORKERS=1
+      - TIMEOUT=99999
+      - BASE_INTERNAL_URL=http://windmill_server:8000
+    depends_on:
+      - windmill_server
+    networks: [windmill-net]
+    volumes:
+      - windmill_logs:/tmp/windmill/logs
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: "2"
+          memory: 4096M
+
+  # ─── Windmill LSP (에디터 자동완성) ───────────────────────────
+  lsp:
+    image: ghcr.io/windmill-labs/windmill-lsp:latest
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    networks: [windmill-net]
+
+  # ─── SearXNG Redis ─────────────────────────────────────────────
+  searxng_redis:
+    image: docker.io/valkey/valkey:7-alpine
+    command: valkey-server --save 30 1 --loglevel warning
+    restart: unless-stopped
+    networks: [windmill-net]
+    volumes:
+      - searxng_redis:/data
+    cap_drop: [ALL]
+    cap_add: [SETGID, SETUID, DAC_OVERRIDE]
+
+  # ─── SearXNG 메타 검색 엔진 ────────────────────────────────────
+  searxng:
+    image: docker.io/searxng/searxng:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./searxng:/etc/searxng:rw
+    environment:
+      - SEARXNG_BASE_URL=http://searxng:8080/
+      - SEARXNG_SECRET_KEY=${SEARXNG_SECRET_KEY}
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID]
+    depends_on: [searxng_redis]
+    networks: [windmill-net]
+
+  # ─── Crawl4AI 콘텐츠 추출 서비스 ──────────────────────────────
+  crawl4ai:
+    image: unclecode/crawl4ai:latest
+    restart: unless-stopped
+    ports:
+      - "11235:11235"
+    volumes:
+      - /dev/shm:/dev/shm
+    shm_size: "1g"
+    environment:
+      - MAX_CONCURRENT_TASKS=${CRAWL4AI_MAX_CONCURRENT_TASKS:-5}
+    networks: [windmill-net]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11235/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+
+networks:
+  windmill-net:
+    driver: bridge
+
+volumes:
+  windmill_db:
+  windmill_logs:
+  searxng_redis:
